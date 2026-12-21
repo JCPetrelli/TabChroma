@@ -97,8 +97,9 @@ stdin JSON → process_hook()
 | `PreToolUse` | `working` |
 | `PostToolUse` | `working` — recovers from permission state |
 | `Stop` | `done` |
-| `Notification` | `attention` or `permission` (based on message content) |
+| `Notification` | `permission` or `attention` (based on `notification_type`; message text on older Claude Code versions) |
 | `PermissionRequest` | `permission` |
+| `SessionEnd` | `session.end` → resets tab color and badge (themes don't define it) |
 
 `permission` and `attention` bypass debouncing and always update immediately.
 

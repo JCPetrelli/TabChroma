@@ -13,6 +13,7 @@ iTerm2 visual feedback plugin for [Claude Code](https://claude.ai/code). Changes
 | attention | Orange | Needs your attention |
 | permission | Red | Awaiting approval |
 | session.start | Reset | New session began |
+| session.end | Reset | Session ended |
 
 > **Want to know which session a tab belongs to, not only its state?** [tab-tag](https://github.com/JCPetrelli/tab-tag) is a companion Claude Code mod that names each iTerm2 tab with one or two words taken from your first prompt (for example `CHECKOUT TESTS`) and gives each session its own colour. TabChroma answers "what is Claude doing?", tab-tag answers "which session is this?". To use both, run `tab-chroma title off`: TabChroma then controls the colour and tab-tag the name.
 
@@ -21,20 +22,14 @@ iTerm2 visual feedback plugin for [Claude Code](https://claude.ai/code). Changes
 - macOS with [iTerm2](https://iterm2.com)
 - [Claude Code](https://claude.ai/code) CLI
 - Python 3 (standard library only)
-- **zsh** - the installer writes the shell alias and `claude()` wrapper to `~/.zshrc`. bash and fish are not supported by the installer; add the following manually to your shell rc file:
+- **zsh** - the installer writes the shell alias to `~/.zshrc`. bash and fish are not supported by the installer; add the following manually to your shell rc file:
 
 ```bash
 # Makes `tab-chroma` available as a command
 alias tab-chroma='~/.claude/hooks/tab-chroma/tab-chroma.sh'
-
-# Wraps the `claude` command so the tab color resets when you exit Claude Code.
-# Claude Code has no SessionEnd hook, so without this the tab stays colored
-# after you close the session.
-claude() {
-  command claude "$@"
-  tab-chroma reset > /dev/null 2>&1
-}
 ```
+
+Versions before 1.1.0 also added a `claude()` wrapper function to `~/.zshrc` to reset the tab on exit. The `SessionEnd` hook does that now. The old wrapper does no harm, and you can delete it.
 
 ## Installation
 
@@ -223,8 +218,9 @@ tab-chroma registers itself as a Claude Code hook for these events:
 | `PreToolUse` | working |
 | `PostToolUse` | working - recovers from permission state |
 | `Stop` | done |
-| `Notification` | attention or permission (based on message) |
+| `Notification` | permission or attention (based on `notification_type`) |
 | `PermissionRequest` | permission |
+| `SessionEnd` | session.end - resets tab color and badge |
 
 ### Debouncing
 

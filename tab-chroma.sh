@@ -440,7 +440,7 @@ cmd_reset() {
 cmd_install() {
   local settings="$HOME/.claude/settings.json"
   local hook_cmd="$SCRIPT_DIR/tab-chroma.sh"
-  local events="SessionStart UserPromptSubmit PreToolUse Stop Notification PermissionRequest"
+  local events="SessionStart UserPromptSubmit PreToolUse PostToolUse Stop Notification PermissionRequest SessionEnd"
 
   if [ ! -f "$settings" ]; then
     echo '{}' > "$settings"
@@ -487,21 +487,6 @@ PYEOF
     echo "# tab-chroma" >> "$zshrc"
     echo "$alias_line" >> "$zshrc"
     echo "alias added to $zshrc (run: source ~/.zshrc)"
-  fi
-
-  # Add claude() wrapper so tab resets when exiting Claude Code (Ctrl+C etc.)
-  # Claude Code has no SessionEnd hook, so a shell wrapper is the only way.
-  local wrapper_marker="# tab-chroma: reset tab on claude exit"
-  if ! grep -qF "$wrapper_marker" "$zshrc" 2>/dev/null; then
-    {
-      echo ""
-      echo "$wrapper_marker"
-      echo 'claude() {'
-      echo '  command claude "$@"'
-      echo '  tab-chroma reset > /dev/null 2>&1'
-      echo '}'
-    } >> "$zshrc"
-    echo "claude() wrapper added to $zshrc (run: source ~/.zshrc)"
   fi
 
   local comp_dir="$HOME/.bash_completion.d"
@@ -571,7 +556,7 @@ except FileNotFoundError:
     sys.exit(0)
 # Remove alias block: "# tab-chroma\nalias tab-chroma=..."
 content = re.sub(r'\n# tab-chroma\nalias tab-chroma=.*\n?', '', content)
-# Remove wrapper block (5 lines after marker)
+# Remove the claude() wrapper that versions before 1.1.0 added
 content = re.sub(
     r'\n# tab-chroma: reset tab on claude exit\nclaude\(\) \{\n  command claude "\$@"\n  tab-chroma reset > /dev/null 2>&1\n\}\n?',
     '', content
@@ -735,7 +720,9 @@ event = event_data.get("hook_event_name", "")
 cwd = event_data.get("cwd", "")
 session_id = event_data.get("session_id", "")
 
-notification_type = event_data.get("message", "").lower() if event == "Notification" else ""
+# Older Claude Code versions send no notification_type, only the message text.
+notification_type = event_data.get("notification_type", "")
+message = event_data.get("message", "").lower()
 
 # --- Map event -> state ---
 state_map = {
@@ -744,12 +731,18 @@ state_map = {
     "PreToolUse":        "working",
     "Stop":              "done",
     "PostToolUse":       "working",
+    "SessionEnd":        "session.end",
 }
+ATTENTION_TYPES = ("agent_needs_input", "elicitation_dialog", "elicitation_url_dialog")
 
 state_name = state_map.get(event, "")
 
 if event == "Notification":
-    if "permission" in notification_type or "approval" in notification_type:
+    if notification_type == "permission_prompt":
+        state_name = "permission"
+    elif notification_type in ATTENTION_TYPES:
+        state_name = "attention"
+    elif not notification_type and ("permission" in message or "approval" in message):
         state_name = "permission"
     # generic completion notifications are ignored (Stop already handles "done")
 elif event == "PermissionRequest":
@@ -830,6 +823,9 @@ except Exception:
     sys.exit(0)
 
 state_config = theme.get("states", {}).get(state_name, {})
+if state_name == "session.end":
+    # Always a reset, whatever the theme defines.
+    state_config = {"action": "reset"}
 if not state_config:
     print('ACTION="skip"')
     sys.exit(0)
@@ -850,7 +846,7 @@ do_badge = features.get("badge", True)
 
 title_text = ""
 badge_text = ""
-if do_title and project_name:
+if do_title and project_name and state_name != "session.end":
     title_text = f"◉ {project_name}: {state_name}"
 if do_badge and project_name:
     badge_text = f"{project_name}\\n{label}"
