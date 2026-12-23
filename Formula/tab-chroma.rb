@@ -1,10 +1,10 @@
 class TabChroma < Formula
   desc "iTerm2 visual feedback plugin for Claude Code"
   homepage "https://github.com/JCPetrelli/TabChroma"
-  url "https://github.com/JCPetrelli/TabChroma/archive/refs/tags/v1.0.2.tar.gz"
-  sha256 "043b148b218f2a2b9ba30e16dff35d744fa2a29dad6bd089ab1fcbce9f2524da"
+  url "https://github.com/JCPetrelli/TabChroma/archive/refs/tags/v1.1.0.tar.gz"
+  sha256 "bc6f95d90d7a78f196a6e0d6eb67d36a47bf9fe2a1c918b6620da294a128cc48"
   license "MIT"
-  version "1.0.2"
+  version "1.1.0"
 
   def install
     # Install script and themes to share dir
